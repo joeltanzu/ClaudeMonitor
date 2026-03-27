@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Xcode user data
+xcuserdata/
+*.xcuserstate
+*.pbxuser
+*.perspectivev3
+*.moved-aside
+
+# Xcode build artifacts
+DerivedData/
+build/
+Build/
+*.app
+*.dSYM/
+
+# Swift Package Manager
+.swiftpm/xcode/package.xcworkspace/
+
+# Internal project notes
+TODO.md
+SESSION_NOTES.md
