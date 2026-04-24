@@ -7,14 +7,12 @@ import SwiftUI
 
 struct UsageView: View {
     @Environment(UsageService.self) var service
-    @State private var refreshTimer: Timer?
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Header
             HStack {
-                Image(systemName: "gauge.with.dots.needle.67percent")
-                    .foregroundStyle(.purple)
+                Image(systemName: "chart.bar.fill")
+                    .foregroundStyle(.secondary)
                 Text("Claude Usage")
                     .font(.headline)
                 Spacer()
@@ -24,17 +22,49 @@ struct UsageView: View {
 
             Divider()
 
-            if let error = service.error {
+            if service.isReauthenticating {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .scaleEffect(0.7)
+                    Text("Reauthenticating...")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(16)
+            } else if let error = service.error {
                 // Error state
                 VStack(alignment: .leading, spacing: 8) {
-                    Label("Error", systemImage: "exclamationmark.triangle.fill")
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(.red)
+                    Label(
+                        service.needsExternalReauth ? "Session Expired" : "Error",
+                        systemImage: service.needsExternalReauth
+                            ? "clock.badge.exclamationmark"
+                            : "exclamationmark.triangle.fill"
+                    )
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .foregroundStyle(service.needsExternalReauth ? .orange : .red)
+
                     Text(error)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+
+                    if service.needsExternalReauth {
+                        // Re-authenticate button removed — it was a no-op when refresh_token is expired.
+                        // "Open Terminal" is a lightweight hint; the app auto-reconnects via Keychain polling.
+                        Button("Open Terminal") {
+                            NSWorkspace.shared.launchApplication("Terminal")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    } else if service.isAuthError {
+                        Button("Re-authenticate") {
+                            Task { await service.reauthAndRefresh() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .disabled(service.isLoading)
+                    }
                 }
                 .padding(16)
             } else {
@@ -79,7 +109,7 @@ struct UsageView: View {
                 }
                 .buttonStyle(.borderless)
                 .font(.caption)
-                .disabled(service.isLoading)
+                .disabled(service.isLoading || service.isReauthenticating)
                 Button("Quit") {
                     NSApplication.shared.terminate(nil)
                 }
@@ -93,16 +123,6 @@ struct UsageView: View {
         .frame(width: 280)
         .task {
             await service.refresh()
-        }
-        .onAppear {
-            refreshTimer?.invalidate()
-            refreshTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
-                Task { await service.refresh() }
-            }
-        }
-        .onDisappear {
-            refreshTimer?.invalidate()
-            refreshTimer = nil
         }
     }
 

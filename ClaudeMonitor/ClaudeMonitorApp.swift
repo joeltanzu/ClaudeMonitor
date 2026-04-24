@@ -14,8 +14,25 @@ struct ClaudeMonitorApp: App {
             UsageView()
                 .environment(service)
         } label: {
-            Image(systemName: "gauge.with.dots.needle.67percent")
+            Group {
+                if service.hasLoaded && service.error == nil {
+                    Text("\(Int(service.fiveHourPct))%")
+                        .monospacedDigit()
+                        .foregroundStyle(menuBarColor)
+                } else {
+                    Text("–")
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .menuBarExtraStyle(.window)
+    }
+
+    private var menuBarColor: Color {
+        guard service.hasLoaded else { return .secondary }
+        guard service.error == nil else { return .secondary }
+        if service.fiveHourPct >= 90 { return .red }
+        if service.fiveHourPct >= 70 { return .orange }
+        return .green
     }
 }
